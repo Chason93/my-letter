@@ -1,4 +1,4 @@
-import { SETS, ALL } from './chars.js';
+import { SETS, ALL, RARE } from './chars.js?v=2';
 import { CHO, JUNG, JONG, isHan, split, box, segment, Hand } from './core.js';
 import { drawSheet, readPhoto, SHEET, perPage } from './sheet.js';
 import { imagesToPdf } from './pdf.js';
@@ -36,8 +36,8 @@ function trouble(ch) {
 }
 
 // ── 화면에 쓰기 ─────────────────────────────────────
-let list = ALL.map((a) => a.ch), todo = null, cur = list[0], strokes = [], live = null, pid = null, penSeen = false, fixing = false, timer = 0;
-const queue = () => todo || list, setOf = (ch) => ALL.find((a) => a.ch === ch)?.k ?? 4, setName = (k) => SETS[k]?.name || '더 쓴 글자', custom = () => [...glyphs.keys()].filter((c) => setOf(c) === 4);
+const MINE = SETS.length, rare = [...SETS[RARE].chars]; let list = SETS.flatMap((s, k) => (k === RARE ? [] : [...s.chars])), todo = null, cur = list[0], strokes = [], live = null, pid = null, penSeen = false, fixing = false, timer = 0;
+const queue = () => todo || (rare.includes(cur) ? rare : list), setOf = (ch) => ALL.find((a) => a.ch === ch)?.k ?? MINE, setName = (k) => SETS[k]?.name || '더 쓴 글자', custom = () => [...glyphs.keys()].filter((c) => setOf(c) === MINE);
 const d = (s) => (s.length === 1 ? `M${s[0][0]} ${s[0][1]}h.1` : 'M' + s.map((p) => `${p[0]} ${p[1]}`).join('L'));
 function drawInk() {
   const g = $('ink'); g.replaceChildren(); const o = glyphs.get(cur);
@@ -55,13 +55,13 @@ function commit() {
 }
 function changed() { dirty = true; drawInk(); $('undo').disabled = $('clear').disabled = !strokes.length; note(''); clearTimeout(timer); timer = setTimeout(() => { const c = cur; commit(); if (c === cur) status(); }, 1100); }
 function show(ch, prefix) {
-  const old = cur; cur = ch; fixing = false; live = null; strokes = (glyphs.get(ch)?.strokes || []).slice(); $('want').textContent = ch; const q = queue(), k = setOf(ch), mine = todo || (k === 4 ? custom() : [...SETS[k].chars]), i = mine.indexOf(ch) + 1;
+  const old = cur; cur = ch; fixing = false; live = null; strokes = (glyphs.get(ch)?.strokes || []).slice(); $('want').textContent = ch; const q = queue(), k = setOf(ch), mine = todo || (k === MINE ? custom() : [...SETS[k].chars]), i = mine.indexOf(ch) + 1;
   $('where').textContent = `${todo ? '부족한 글자' : setName(k)}${i ? ` ${i} / ${mine.length}` : ''}`; setFix(false); drawInk(); status(prefix); $('prev').disabled = q.indexOf(ch) <= 0; follow(ch); for (const c of [old, ch]) $('grid').querySelector(`[data-c="${c.codePointAt(0)}"]`)?.classList.toggle('now', c === ch);
 }
 function setFix(on) { fixing = on; $('fix').setAttribute('aria-pressed', on); $('fix').textContent = on ? '쓴 모습 보기' : '나눈 모습 보기'; $('legend').hidden = !on; }
 function next() {
   commit(); const q = queue(), i = q.indexOf(cur), t = trouble(cur), before = t ? `방금 쓴 '${cur}': ${t}` : ''; let n = q.slice(i + 1).find((c) => !glyphs.has(c)) ?? q.find((c) => !glyphs.has(c));
-  if (!n && todo) { todo = null; show(cur); note('부족한 글자를 다 썼어요. 편지 쓰기에서 확인해 보세요.'); return refresh(); } n ??= q[(i + 1) % q.length]; show(n); if (before) note(before, true);
+  if (!n && todo) { todo = null; show(cur); note('부족한 글자를 다 썼어요. 편지 쓰기에서 확인해 보세요.'); return refresh(); } n ??= (q === rare && list.find((c) => !glyphs.has(c))) || q[(i + 1) % q.length]; show(n); if (before) note(before, true);
 }
 function go(chs) { commit(); const s = [...new Set(chs)]; todo = s.length > 1 || !list.includes(s[0]) ? s : null; mode('pen'); if (location.hash !== '#write') location.hash = '#write'; show(s.find((c) => !glyphs.has(c)) || s[0]); requestAnimationFrame(() => $('p-pen').scrollIntoView({ block: 'start' })); }
 const pt = (e) => { const p = new DOMPoint(e.clientX, e.clientY).matrixTransform($('box').getScreenCTM().inverse()), c = (v) => Math.max(0, Math.min(1000, Math.round(v))); return [c(p.x), c(p.y), e.pointerType === 'pen' && e.pressure ? Math.max(12, Math.round(e.pressure * 100)) : 50]; };
@@ -78,9 +78,10 @@ $('size').onclick = () => { const s = $('boxwrap').classList.toggle('small'); $(
 // ── 종이 용지와 사진 ──────────────────────────────────
 const blob = (c, type, q) => new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('그림을 만들지 못했어요.'))), type, q)), bytes = async (b) => new Uint8Array(await b.arrayBuffer());
 function download(data, name, type) { const u = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type })), a = el('a', { href: u, download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); }
-function sheetKinds() { const miss = ALL.filter((a) => !glyphs.has(a.ch) || trouble(a.ch)), sel = $('sheetkind'), v = sel.value, all = [['must', `필수 한글 (${Math.ceil([...SETS[0].chars].length / perPage)}장)`], ['all', `전부 (${Math.ceil(ALL.length / perPage)}장)`]]; if (glyphs.size && miss.length) all.push(['miss', `아직 없거나 다시 쓸 글자 (${Math.ceil(miss.length / perPage)}장)`]); sel.replaceChildren(...all.map(([value, textContent]) => el('option', { value, textContent }))); if (all.some(([k]) => k === v)) sel.value = v; }
+const lackCell = (a) => (glyphs.has(a.ch) ? !!trouble(a.ch) : a.k !== RARE), allCell = (a) => a.k !== RARE;
+function sheetKinds() { const miss = ALL.filter(lackCell), sel = $('sheetkind'), v = sel.value, all = [['must', `필수 한글 (${Math.ceil([...SETS[0].chars].length / perPage)}장)`], ['all', `전부 (${Math.ceil(ALL.filter(allCell).length / perPage)}장)`]]; if (glyphs.size && miss.length) all.push(['miss', `아직 없거나 다시 쓸 글자 (${Math.ceil(miss.length / perPage)}장)`]); sel.replaceChildren(...all.map(([value, textContent]) => el('option', { value, textContent }))); if (all.some(([k]) => k === v)) sel.value = v; }
 $('sheet').onclick = async () => {
-  const b = $('sheet'), kind = $('sheetkind').value, items = ALL.map((a, index) => ({ ...a, index })).filter((a) => (kind === 'must' ? a.k === 0 : kind === 'miss' ? !glyphs.has(a.ch) || trouble(a.ch) : true)), pages = Math.ceil(items.length / perPage), k = 8, out = []; b.disabled = true;
+  const b = $('sheet'), kind = $('sheetkind').value, items = ALL.map((a, index) => ({ ...a, index })).filter((a) => (kind === 'must' ? a.k === 0 : kind === 'miss' ? lackCell(a) : allCell(a))), pages = Math.ceil(items.length / perPage), k = 8, out = []; b.disabled = true;
   try { const F = '"Pretendard Variable","Apple SD Gothic Neo","Malgun Gothic",sans-serif'; await document.fonts?.load(`600 20px ${F}`, items.map((i) => i.ch).join('')).catch(() => {}); await document.fonts?.load(`400 20px ${F}`, items.map((i) => i.ch).join('') + '칸아래글자').catch(() => {}); const c = el('canvas', { width: SHEET.W * k, height: SHEET.H * k }), g = c.getContext('2d'); for (let p = 0; p < pages; p++) { drawSheet(g, items.slice(p * perPage, (p + 1) * perPage), k, F, p + 1, pages); out.push({ jpeg: await bytes(await blob(c, 'image/jpeg', 0.9)), width: c.width, height: c.height }); } download(imagesToPdf(out, [595.28, 841.89], '손글씨 용지'), '손글씨 용지.pdf', 'application/pdf'); } catch (e) { $('photolog').replaceChildren(el('div', {}, el('p', { className: 'bad', textContent: '용지를 만들지 못했어요. 다시 눌러 주세요.' }))); } b.disabled = false;
 };
 async function pixels(file) {
@@ -93,7 +94,7 @@ $('photos').onchange = async (e) => {
   for (const [i, f] of files.entries()) {
     const head = files.length > 1 ? `${i + 1}번째 사진: ` : '', box = el('div', {}, el('p', { textContent: head + '읽는 중이에요.' })); log.append(box); await new Promise((r) => setTimeout(r, 30)); let r;
     try { r = readPhoto(await pixels(f)); } catch { r = { error: '사진을 열지 못했어요. JPG나 PNG로 바꿔서 올려 주세요.' }; } if (r.error) { box.replaceChildren(el('p', { className: 'bad', textContent: head + r.error })); continue; }
-    const okC = [], empty = [], faint = [], edge = [], odd = []; for (const c of r.cells) { const ch = ALL[c.index]?.ch; if (!ch) continue; if (!c.strokes?.length) { (c.faint ? faint : empty).push(ch); continue; } const g = analyse(ch, { strokes: c.strokes, photo: true, edge: c.edge }); glyphs.set(ch, g); okC.push(ch); if (c.edge) edge.push(ch); else if (isHan(ch) && (!g.parts || g.cost > BAD)) odd.push(ch); } if (r.width) widths.push(r.width); got += okC.length;
+    const okC = [], empty = [], faint = [], edge = [], odd = []; for (const c of r.cells) { const ch = ALL[c.index]?.ch; if (!ch) continue; if (!c.strokes?.length) { if (c.faint) faint.push(ch); else if (!rare.includes(ch)) empty.push(ch); continue; } const g = analyse(ch, { strokes: c.strokes, photo: true, edge: c.edge }); glyphs.set(ch, g); okC.push(ch); if (c.edge) edge.push(ch); else if (isHan(ch) && (!g.parts || g.cost > BAD)) odd.push(ch); } if (r.width) widths.push(r.width); got += okC.length;
     const kids = [el('p', { textContent: `${head}${okC.length}자를 읽었어요.` })], part = (t, a) => a.length && kids.push(el('p', { textContent: t }), chips(a.slice(0, 40))); if (r.cells.length < 6) kids.push(el('p', { className: 'bad', textContent: '칸을 몇 개밖에 찾지 못했어요. 더 밝은 곳에서 다시 찍어 보세요.' })); part(`비어 있는 칸 ${empty.length}개`, okC.length ? empty : []); part('너무 흐려서 못 읽은 글자. 더 진하게 써 주세요.', faint); part('칸 선에 닿은 글자. 안쪽에 다시 써 주세요.', edge); part('다른 글자로 읽힐 수 있는 글자. 눌러서 확인해 주세요.', odd); if (!okC.length) kids.push(el('p', { className: 'bad', textContent: '쓴 글씨가 없어요. 용지에 글씨를 쓴 뒤에 찍어 주세요.' })); box.replaceChildren(...kids);
   }
   if (!got) return; const ph = [...glyphs.values()].filter((g) => g.photo).length; if (!thickSet && widths.length && ph > glyphs.size / 2) { thick = Math.max(10, Math.min(60, Math.round(widths.sort((a, b) => a - b)[widths.length >> 1] / 2) * 2)); $('thick').value = thick; }
@@ -115,21 +116,21 @@ function refresh() {
 const fallFont = (t) => (document.fonts?.load ? document.fonts.load('40px "Nanum Pen Script"', t || '가').catch(() => {}) : Promise.resolve());
 let sampleN = 0; async function sample() { const n = ++sampleN, t = $('sampleT').value || ' '; await fallFont(t); if (n !== sampleN) return; pen.memo.forEach((o, c) => o.fall && pen.memo.delete(c)); const c = $('sampleC'), r = Math.min(3, devicePixelRatio || 1), w = c.clientWidth || 300, h = c.clientHeight || 110, big = Math.min(76, h * 0.46); c.width = w * r; c.height = h * r; const g = c.getContext('2d'); g.scale(r, r); const z = Math.min(big, (big * (w - 20)) / Math.max(1, pen.width(t, big))); pen.draw(g, t, (w - pen.width(t, z)) / 2, h / 2 + z * 0.3, z, '#2441e6', null, '#bcc2d4'); }
 $('sampleT').oninput = sample;
-let tab = 0; const tabSet = (k) => (k === 4 ? custom() : [...SETS[k].chars]), tabName = (k) => { const a = tabSet(k); return `${setName(k)} ${a.filter((c) => glyphs.has(c)).length}/${a.length}`; };
+let tab = 0; const tabSet = (k) => (k === MINE ? custom() : [...SETS[k].chars]), tabName = (k) => { const a = tabSet(k); return `${setName(k)} ${a.filter((c) => glyphs.has(c)).length}/${a.length}`; };
 function paintCell(ch) {
-  const k = setOf(ch), b = $('grid').querySelector(`[data-c="${ch.codePointAt(0)}"]`), t = $('grid').querySelector(`[data-k="${k}"]`); if (t) t.textContent = tabName(k); if (!b) return k === 4 && (tab === 4 || !t) ? paintGrid() : undefined;
+  const k = setOf(ch), b = $('grid').querySelector(`[data-c="${ch.codePointAt(0)}"]`), t = $('grid').querySelector(`[data-k="${k}"]`); if (t) t.textContent = tabName(k); if (!b) return k === MINE && (tab === MINE || !t) ? paintGrid() : undefined;
   const o = glyphs.get(ch); b.replaceChildren(); b.classList.toggle('done', !!o); b.setAttribute('aria-label', `${ch}${o ? ' 쓴 글자' : ' 아직 안 쓴 글자'}`); if (!o) { b.textContent = ch; return; }
   const bx = box(o.strokes), m = Math.max(bx[2] - bx[0], bx[3] - bx[1], 330) * 1.45, s = svg('svg', { viewBox: `${(bx[0] + bx[2] - m) / 2} ${(bx[1] + bx[3] - m) / 2} ${m} ${m}`, 'aria-hidden': 'true' }); for (const q of o.strokes) s.append(svg('path', { d: d(q), class: 'ln', 'stroke-width': thick })); b.append(s);
 }
-function pick(ch) { commit(); todo = null; if (!list.includes(ch)) list.push(ch); mode('pen'); show(ch); if (matchMedia('(max-width:860px)').matches) $('p-pen').scrollIntoView({ block: 'start' }); }
+function pick(ch) { commit(); todo = null; if (!list.includes(ch) && !rare.includes(ch)) list.push(ch); mode('pen'); show(ch); if (matchMedia('(max-width:860px)').matches) $('p-pen').scrollIntoView({ block: 'start' }); }
 function paintGrid() {
-  if (tab === 4 && !custom().length) tab = 0; const tabs = el('div', { className: 'tabs' }), cells = el('div', { className: 'cells' }), left = $('grid').querySelector('.tabs')?.scrollLeft || 0;
-  for (const k of [0, 1, 2, 3, ...(custom().length ? [4] : [])]) { const b = el('button', { type: 'button', textContent: tabName(k) }); b.dataset.k = k; b.setAttribute('aria-pressed', k === tab); b.onclick = () => { tab = k; paintGrid(); warns(); }; tabs.append(b); }
+  if (tab === MINE && !custom().length) tab = 0; const tabs = el('div', { className: 'tabs' }), cells = el('div', { className: 'cells' }), left = $('grid').querySelector('.tabs')?.scrollLeft || 0;
+  for (const k of [...SETS.keys(), ...(custom().length ? [MINE] : [])]) { const b = el('button', { type: 'button', textContent: tabName(k) }); b.dataset.k = k; b.setAttribute('aria-pressed', k === tab); b.onclick = () => { tab = k; paintGrid(); warns(); }; tabs.append(b); }
   for (const ch of tabSet(tab)) { const b = el('button', { type: 'button', className: ch === cur ? 'now' : '' }); b.dataset.c = ch.codePointAt(0); b.onclick = () => pick(ch); cells.append(b); } $('grid').replaceChildren(tabs, cells); tabs.scrollLeft = left; for (const ch of tabSet(tab)) paintCell(ch);
 }
 function warns() { for (const c of $('grid').querySelectorAll('[data-c]')) c.classList.toggle('warn', !!trouble(String.fromCodePoint(+c.dataset.c))); }
 /** 쓰는 글자가 다른 묶음에 있으면 그 탭을 연다 */
-function follow(ch) { const k = setOf(ch); if (k === tab || (k === 4 && !glyphs.has(ch))) return; tab = k; paintGrid(); warns(); }
+function follow(ch) { const k = setOf(ch); if (k === tab || (k === MINE && !glyphs.has(ch))) return; tab = k; paintGrid(); warns(); }
 // ── 폰트 파일 ──────────────────────────────────────
 let lastFont = null; const clean = (s) => s.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '').trim();
 $('make').onclick = () => {
