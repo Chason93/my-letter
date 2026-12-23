@@ -3,67 +3,75 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'self' blob:; connect-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'self' blob:; connect-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src https://fonts.gstatic.com https://cdn.jsdelivr.net; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#eef0f6">
 <title>내글씨 편지</title>
 <meta name="description" content="글자를 몇 자 쓰면 내 손글씨 폰트를 만들고, 글이나 파일을 내 글씨 편지로 바꿔 줍니다. 글씨와 편지는 내 기기 밖으로 나가지 않습니다.">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@700&family=IBM+Plex+Sans+KR:wght@400;600&family=Nanum+Pen+Script&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Pen+Script&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div class="air" aria-hidden="true"></div>
-<header><b class="logo">내글씨 편지</b><nav aria-label="화면"><a href="#write" id="t-write">내 글씨</a><a href="#letter" id="t-letter">편지 쓰기</a></nav></header>
+<header><div class="wrap"><a class="logo" href="#write">내글씨 편지</a><nav aria-label="화면"><a href="#write" id="t-write">내 글씨</a><a href="#letter" id="t-letter">편지 쓰기</a></nav></div></header>
 
-<main id="v-write">
-  <div id="intro"><h1>몇 자만 쓰면 내 글씨로 편지를 써요</h1><p>한글 128자를 쓰면 나머지 글자는 자동으로 만들어요. 글씨와 편지는 이 기기에만 저장되고, 다른 곳으로 보내지 않아요.</p></div>
+<main id="v-write" class="wrap">
+  <div id="intro"><h1><span>내 글씨로</span> <span>편지를 써요</span></h1><p>한글 128자만 쓰면 나머지는 자동으로 만들어요. 글씨와 편지는 이 기기에만 저장돼요.</p></div>
   <div class="cols">
     <div class="left">
-      <div class="seg" role="group" aria-label="글씨를 넣는 방법"><button id="m-pen" aria-pressed="true">화면에 쓰기</button><button id="m-photo" aria-pressed="false">종이에 쓰고 사진 올리기</button></div>
-      <section id="p-pen" aria-label="화면에 쓰기">
-        <div class="top"><div id="want" aria-live="polite"></div><div><p id="where"></p><p id="note" role="status"></p></div></div>
-        <div id="boxwrap"><svg id="box" viewBox="0 0 1000 1000" role="img" aria-label="글자 쓰는 칸"><path class="guide" d="M500 40V960M40 500H960"/><g id="ink"></g></svg></div>
-        <div class="row"><button id="prev">이전</button><button id="undo">한 획 취소</button><button id="clear">다시 쓰기</button><button id="next" class="go">다음</button></div>
-        <div class="row two" id="fixrow"><button id="fix" aria-pressed="false">나눈 모습 보기</button><button id="keep" hidden>이대로 쓰기</button></div>
-        <p id="legend" hidden><i class="c0"></i>초성 <i class="c1"></i>중성 <i class="c2"></i>받침. 색이 틀린 획을 누르면 바뀌어요.</p>
-        <div class="set"><label for="thick">펜 굵기</label><input id="thick" type="range" min="10" max="60" step="2"><button id="size" aria-pressed="false">작은 칸</button></div>
-        <p class="tip">초성·중성·받침을 서로 떼어 쓰면 더 정확하게 나눠요.</p>
+      <div class="seg" role="group" aria-label="글씨를 넣는 방법"><button id="m-pen" aria-pressed="true">화면에 쓰기</button><button id="m-photo" aria-pressed="false">종이 사진 올리기</button></div>
+      <section id="p-pen" class="sheet" aria-label="화면에 쓰기">
+        <div class="top"><div id="want" aria-live="polite"></div><div class="say"><p id="where"></p><p id="note" role="status"></p></div></div>
+        <div id="boxwrap"><svg id="box" viewBox="0 0 1000 1000" role="img" aria-label="글자 쓰는 칸"><path class="guide" d="M500 60V940M60 500H940"/><g id="ink"></g></svg></div>
+        <div class="tools">
+          <button id="prev" class="ico" aria-label="이전 글자" title="이전 글자"><svg viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
+          <button id="undo" class="ico" aria-label="한 획 취소" title="한 획 취소"><svg viewBox="0 0 24 24"><path d="M8.5 4.5 4 9l4.5 4.5M4.5 9H14a5.5 5.5 0 0 1 0 11h-3"/></svg></button>
+          <button id="clear" class="ico" aria-label="다시 쓰기" title="다시 쓰기"><svg viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.9 12.5h9.2L17.5 7M10.3 11v5M13.7 11v5"/></svg></button>
+          <button id="next" class="go">다음</button>
+        </div>
+        <div class="more" id="fixrow"><button id="fix" class="quiet" aria-pressed="false">나눈 모습 보기</button><button id="keep" class="quiet" hidden>이대로 쓰기</button></div>
+        <p id="legend" hidden><i class="c0"></i>초성<i class="c1"></i>중성<i class="c2"></i>받침 <span>색이 틀린 획을 누르면 바뀌어요.</span></p>
+        <div class="set"><label for="thick">펜 굵기</label><input id="thick" type="range" min="10" max="60" step="2"><button id="size" class="quiet" aria-pressed="false">작은 칸</button></div>
       </section>
-      <section id="p-photo" hidden aria-label="종이에 쓰고 사진 올리기">
-        <h2>1. 용지를 인쇄해요</h2><p>집에 프린터가 없으면 태블릿에서 용지를 열어 펜으로 쓰고, 화면을 갈무리해 올려도 돼요.</p>
-        <div class="line"><select id="sheetkind" aria-label="용지 종류"></select><button id="sheet">용지 PDF 받기</button></div>
-        <h2>2. 칸 안에 써요</h2><p>검은 펜으로, 칸 선에 닿지 않게 써 주세요.</p>
-        <h2>3. 찍어서 올려요</h2><p>네 모서리의 네모가 모두 나오게 찍어 주세요. 여러 장을 한 번에 올려도 돼요.</p>
-        <label class="btn go" for="photos">사진 고르기</label><input id="photos" class="vh" type="file" accept="image/*" multiple>
+      <section id="p-photo" class="sheet" hidden aria-label="종이에 쓰고 사진 올리기">
+        <ol>
+          <li><h2>용지를 인쇄해요</h2><p>프린터가 없으면 태블릿에서 용지를 열어 펜으로 쓰고, 화면을 갈무리해 올려도 돼요.</p><div class="line"><select id="sheetkind" aria-label="용지 종류"></select><button id="sheet">용지 PDF 받기</button></div></li>
+          <li><h2>칸 안에 써요</h2><p>검은 펜으로, 칸 선에 닿지 않게 써 주세요.</p></li>
+          <li><h2>찍어서 올려요</h2><p>네 모서리의 네모가 모두 나오게 찍어 주세요. 여러 장을 한 번에 올려도 돼요.</p><input id="photos" class="vh" type="file" accept="image/*" multiple><label class="btn go" for="photos">사진 고르기</label></li>
+        </ol>
         <div id="photolog" role="status"></div>
       </section>
+      <p class="tip">초성·중성·받침을 서로 떼어 쓰면 더 정확해요.</p>
     </div>
     <div class="right">
       <section id="sample" aria-label="미리보기"><canvas id="sampleC"></canvas><label class="vh" for="sampleT">미리 볼 문장</label><input id="sampleT" maxlength="40" value="안녕하세요, 잘 지내고 있나요?"></section>
       <section id="lack" aria-live="polite"></section>
-      <section id="font"><h2>폰트 파일 만들기</h2><div class="line"><label class="vh" for="name">폰트 이름</label><input id="name" maxlength="20" placeholder="폰트 이름"><button id="make" class="go">폰트 받기</button></div><p id="makelog" role="status"></p></section>
-      <div id="grid"></div>
-      <section id="keepbox"><h2>글씨 옮기기</h2><p>쓴 글씨는 이 브라우저에만 있어요. 다른 기기에서 이어 쓰거나 잃어버리지 않으려면 파일로 저장해 두세요.</p><div class="line"><button id="export">글씨 파일 저장</button><label class="btn" for="import">글씨 파일 불러오기</label><input id="import" class="vh" type="file" accept=".json,application/json"></div><div class="line"><button id="wipe" class="danger">글씨와 편지 모두 지우기</button><button id="wipe2" class="danger go" hidden>정말 지우기</button></div><p id="keeplog" role="status"></p></section>
+      <section id="grid" aria-label="글자표"></section>
+      <section id="font" class="sheet"><div><h2>폰트 파일로 받기</h2><p>컴퓨터에 설치하면 문서에서도 내 글씨를 쓸 수 있어요.</p></div><div class="line"><label class="vh" for="name">폰트 이름</label><input id="name" maxlength="20" placeholder="폰트 이름"><button id="make" class="go">폰트 받기</button></div><p id="makelog" role="status"></p></section>
+      <details id="keepbox"><summary>글씨 옮기기와 지우기</summary><p>쓴 글씨는 이 브라우저에만 있어요. 다른 기기에서 이어 쓰거나 잃어버리지 않으려면 파일로 저장해 두세요.</p><div class="line"><button id="export">글씨 파일 저장</button><input id="import" class="vh" type="file" accept=".json,application/json"><label class="btn" for="import">글씨 파일 불러오기</label></div><div class="line"><button id="wipe" class="danger">글씨와 편지 모두 지우기</button><button id="wipe2" class="danger go" hidden>정말 지우기</button></div><p id="keeplog" role="status"></p></details>
     </div>
   </div>
 </main>
 
-<main id="v-letter" hidden>
+<main id="v-letter" class="wrap" hidden>
   <div class="cols">
     <div class="left">
       <h1>편지 쓰기</h1>
-      <div class="field"><label for="to">받는 사람</label><input id="to" maxlength="40" placeholder="예: 친구에게"></div>
-      <div class="field"><label for="body">편지 글</label><textarea id="body" rows="12" placeholder="여기에 쓰거나, 아래에서 파일을 올려 주세요."></textarea></div>
-      <div class="line"><label class="btn" for="file">txt·PDF 파일 올리기</label><input id="file" class="vh" type="file" accept=".txt,.pdf,text/plain,application/pdf"><span id="filelog" role="status"></span></div>
-      <div class="pair"><div class="field"><label for="by">보내는 사람</label><input id="by" maxlength="40"></div><div class="field"><label for="date">날짜</label><input id="date" maxlength="40" placeholder="비워 두면 안 넣어요"></div></div>
-      <fieldset id="papers"><legend>편지지</legend></fieldset>
+      <div class="sheet form">
+        <div class="field"><label for="to">받는 사람</label><input id="to" maxlength="40" placeholder="예: 친구에게"></div>
+        <div class="field"><label for="body">편지 글</label><textarea id="body" rows="11" placeholder="여기에 쓰거나, 아래에서 파일을 올려 주세요."></textarea></div>
+        <div class="line"><input id="file" class="vh" type="file" accept=".txt,.pdf,text/plain,application/pdf"><label class="btn" for="file">txt·PDF 올리기</label><span id="filelog" role="status"></span></div>
+        <div class="pair"><div class="field"><label for="by">보내는 사람</label><input id="by" maxlength="40"></div><div class="field"><label for="date">날짜</label><input id="date" maxlength="40" placeholder="비워도 돼요"></div></div>
+        <fieldset id="papers"><legend>편지지</legend></fieldset>
+      </div>
       <section id="need" aria-live="polite"></section>
-      <div class="line"><button id="pdf" class="go">편지 PDF 저장</button><button id="share" hidden>공유하기</button></div><p id="pdflog" role="status"></p>
+      <div class="save"><button id="pdf" class="go">편지 PDF 저장</button><button id="share" hidden>공유하기</button></div><p id="pdflog" role="status"></p>
     </div>
     <div class="right" id="pages" aria-label="편지 미리보기"></div>
   </div>
 </main>
-<footer><p>글씨 나누기, 폰트 만들기, 편지 만들기는 모두 이 브라우저 안에서 해요. 본인의 글씨만 올려 주세요.</p></footer>
+<footer class="wrap"><p>글씨와 편지는 서버로 보내지 않고 이 브라우저 안에서만 다뤄요. 본인의 글씨만 올려 주세요.</p></footer>
 <noscript>이 페이지는 자바스크립트가 켜져 있어야 써요.</noscript>
 <script type="module" src="app.js"></script>
 </body>
