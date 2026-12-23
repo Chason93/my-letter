@@ -24,6 +24,8 @@
       <section id="p-pen" class="sheet" aria-label="화면에 쓰기">
         <div class="top"><div id="want" aria-live="polite"></div><div class="say"><p id="where"></p><p id="note" role="status"></p></div></div>
         <div id="boxwrap"><svg id="box" viewBox="0 0 1000 1000" role="img" aria-label="글자 쓰는 칸"><path class="guide" d="M500 60V940M60 500H940"/><g id="ink"></g></svg></div>
+        <div id="now"><canvas id="nowC" role="img" aria-label="지금 쓰는 글자"></canvas><div id="nowline" tabindex="0" role="group" aria-label="지금 폰트로 쓴 낱말"><canvas id="nowW" role="img"></canvas></div></div>
+        <p id="nowhint">지금 쓴 획이 들어간 글자는 파랗게 보여요.</p>
         <div class="tools">
           <button id="prev" class="ico" aria-label="이전 글자" title="이전 글자"><svg viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
           <button id="undo" class="ico" aria-label="한 획 취소" title="한 획 취소"><svg viewBox="0 0 24 24"><path d="M8.5 4.5 4 9l4.5 4.5M4.5 9H14a5.5 5.5 0 0 1 0 11h-3"/></svg></button>

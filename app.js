@@ -1,5 +1,5 @@
 import { SETS, ALL, RARE } from './chars.js?v=2';
-import { CHO, JUNG, JONG, isHan, split, box, segment, Hand } from './core.js';
+import { CHO, JUNG, JONG, isHan, split, box, segment, Hand, ink, toPath } from './core.js';
 import { drawSheet, readPhoto, SHEET, perPage } from './sheet.js';
 import { imagesToPdf } from './pdf.js';
 import { PAGE, PAPERS, Pen, chars, wrap, layout, paper, drawPage } from './letter.js';
@@ -53,10 +53,10 @@ let dirty = false;
 function commit() {
   clearTimeout(timer); if (!dirty) return; dirty = false; if (strokes.length) glyphs.set(cur, analyse(cur, { strokes: strokes.map((s) => s.map((p) => [...p])) })); else glyphs.delete(cur); rebuild(); save(); paintCell(cur); refresh();
 }
-function changed() { dirty = true; drawInk(); $('undo').disabled = $('clear').disabled = !strokes.length; note(''); clearTimeout(timer); timer = setTimeout(() => { const c = cur; commit(); if (c === cur) status(); }, 1100); }
+function changed() { dirty = true; drawInk(); nowSoon(); $('undo').disabled = $('clear').disabled = !strokes.length; note(''); clearTimeout(timer); timer = setTimeout(() => { const c = cur; commit(); if (c === cur) status(); }, 1100); }
 function show(ch, prefix) {
   const old = cur; cur = ch; fixing = false; live = null; strokes = (glyphs.get(ch)?.strokes || []).slice(); $('want').textContent = ch; const q = queue(), k = setOf(ch), mine = todo || (k === MINE ? custom() : [...SETS[k].chars]), i = mine.indexOf(ch) + 1;
-  $('where').textContent = `${todo ? (back ? '고쳐 쓰는 글자' : '부족한 글자') : setName(k)}${i ? ` ${i} / ${mine.length}` : ''}`; setFix(false); drawInk(); status(prefix); $('prev').disabled = q.indexOf(ch) <= 0; follow(ch); for (const c of [old, ch]) $('grid').querySelector(`[data-c="${c.codePointAt(0)}"]`)?.classList.toggle('now', c === ch);
+  $('where').textContent = `${todo ? (back ? '고쳐 쓰는 글자' : '부족한 글자') : setName(k)}${i ? ` ${i} / ${mine.length}` : ''}`; setFix(false); drawInk(); status(prefix); $('prev').disabled = q.indexOf(ch) <= 0; follow(ch); for (const c of [old, ch]) $('grid').querySelector(`[data-c="${c.codePointAt(0)}"]`)?.classList.toggle('now', c === ch); nowSoon();
 }
 function setFix(on) { fixing = on; $('fix').setAttribute('aria-pressed', on); $('fix').textContent = on ? '쓴 모습 보기' : '나눈 모습 보기'; $('legend').hidden = !on; }
 function next() {
@@ -66,15 +66,50 @@ function next() {
 function go(chs, fromPeek) { commit(); const s = [...new Set(chs)]; back = !!fromPeek; todo = back || s.length > 1 || !list.includes(s[0]) ? s : null; mode('pen'); if (location.hash !== '#write') location.hash = '#write'; show(s.find((c) => !glyphs.has(c)) || s[0]); requestAnimationFrame(() => $('p-pen').scrollIntoView({ block: 'start' })); }
 const pt = (e) => { const p = new DOMPoint(e.clientX, e.clientY).matrixTransform($('box').getScreenCTM().inverse()), c = (v) => Math.max(0, Math.min(1000, Math.round(v))); return [c(p.x), c(p.y), e.pointerType === 'pen' && e.pressure ? Math.max(12, Math.round(e.pressure * 100)) : 50]; };
 const B = $('box');
-B.addEventListener('pointerdown', (e) => { if (e.pointerType === 'pen') penSeen = true; if (fixing || pid !== null || (penSeen && e.pointerType === 'touch') || e.button > 0) return; e.preventDefault(); clearTimeout(timer); pid = e.pointerId; try { B.setPointerCapture(pid); } catch {} live = [pt(e)]; drawInk(); });
-B.addEventListener('pointermove', (e) => { if (e.pointerId !== pid || !live) return; const ev = e.getCoalescedEvents?.() || []; for (const x of ev.length ? ev : [e]) { const p = pt(x), q = live.at(-1); if (Math.hypot(p[0] - q[0], p[1] - q[1]) >= 4) live.push(p); } $('ink').lastElementChild?.setAttribute('d', d(live)); });
-const end = (e) => { if (e.pointerId !== pid) return; pid = null; const s = live; live = null; if (!s) return; if (e.type === 'pointercancel') return drawInk(); strokes.push(s); changed(); };
+B.addEventListener('pointerdown', (e) => { if (e.pointerType === 'pen') penSeen = true; if (fixing || pid !== null || (penSeen && e.pointerType === 'touch') || e.button > 0) return; e.preventDefault(); clearTimeout(timer); pid = e.pointerId; try { B.setPointerCapture(pid); } catch {} live = [pt(e)]; drawInk(); nowCell(); });
+B.addEventListener('pointermove', (e) => { if (e.pointerId !== pid || !live) return; const ev = e.getCoalescedEvents?.() || []; for (const x of ev.length ? ev : [e]) { const p = pt(x), q = live.at(-1); if (Math.hypot(p[0] - q[0], p[1] - q[1]) >= 4) live.push(p); } $('ink').lastElementChild?.setAttribute('d', d(live)); nowCell(); });
+const end = (e) => { if (e.pointerId !== pid) return; pid = null; const s = live; live = null; if (!s) return; if (e.type === 'pointercancel') { drawInk(); return nowSoon(); } strokes.push(s); changed(); };
 B.addEventListener('pointerup', end); B.addEventListener('pointercancel', end); for (const t of ['touchstart', 'touchmove', 'contextmenu', 'selectstart', 'dragstart']) B.addEventListener(t, (e) => { if (!fixing) e.preventDefault(); }, { passive: false });
 $('undo').onclick = () => { strokes.pop(); changed(); }; $('clear').onclick = () => { strokes = []; changed(); }; $('next').onclick = next; $('prev').onclick = () => { commit(); const q = queue(), i = q.indexOf(cur); if (i > 0) show(q[i - 1]); };
 $('fix').onclick = () => { commit(); const g = glyphs.get(cur); if (fixing && g?.half) { analyse(cur, g); g.half = false; } setFix(!fixing && !!glyphs.get(cur)?.parts); drawInk(); status(); }; $('keep').onclick = () => { const g = glyphs.get(cur); if (!g) return; g.ok = true; save(); status(); refresh(); };
 $('thick').oninput = (e) => { thick = +e.target.value; thickSet = true; drawInk(); clearTimeout(thickT); thickT = setTimeout(() => { rebuild(); save(); paintGrid(); refresh(); }, 250); }; let thickT = 0;
 $('size').onclick = () => { const s = $('boxwrap').classList.toggle('small'); $('size').setAttribute('aria-pressed', s); $('size').textContent = s ? '큰 칸' : '작은 칸'; };
 
+// ── 쓰는 칸 아래 실시간 미리보기 ───────────────────────────
+const WORDS = '가족 간식 같이 고마워 과자 구름 귤 그림 기쁨 까치 깨끗한 꼬마 꽃길 꾸준히 꿈 끝까지 나무 날씨 내일 너무 노래 놀이 눈사람 늦잠 다시 달빛 답장 대답 더욱 도시락 동네 된장 두근두근 뒤뜰 들판 따뜻한 딸기 때때로 떡볶이 또 뛰어 띄어 라면 레몬 로봇 루돌프 리본 마음 만남 말씀 매일 먼저 멋진 메모 며칠 모두 목소리 무지개 문득 뭐해 미소 바다 밖에 반가워 밥 배 별빛 보고 볶음밥 봄날 부엌 붉은 비밀 빛 빨래 빵 뺨 뻐꾸기 뽀뽀 뿌리 사랑 삶 새해 생일 서로 선물 설렘 세상 소원 손편지 수박 쉬어 스웨터 시간 싸움 쌓인 써요 쏟아 쑥 쓰다 씨앗 아침 앉아 않아 얇은 얘기 어제 언니 없어 여름 옆집 예쁜 오늘 옷 와요 왜 외투 요리 우리 원래 웬일 위로 유리 은하수 읊다 의자 이름 읽다 잃다 자주 잘 쟤 저녁 전화 점심 정말 제일 조금 좋아 주말 줘 쥐 즐거운 지금 짝꿍 짧은 쨍쨍 쪽지 쭉 찌개 차 창밖 책 처음 천천히 최고 추억 취미 친구 카드 커피 케이크 코 콩 쿠키 퀴즈 크리스마스 키 타다 태양 터널 토끼 통화 튀김 트리 티켓 파도 팥죽 펴다 편지 포근한 폭설 표 풀잎 피아노 하늘 함께 핥다 해 햇살 행복 허리 현관 형 호빵 화요일 환한 회사 횡단보도 후회 훨씬 휘파람 흙 희망 힘 걔 섞다 넋 값 몫 닭 여덟 곬 괜찮아 궤도 돼지 쇠 쌀 쾌청 꽤 봬요 뵙다 셔츠 교실 규칙 냐옹 뉴스 류 벼 뽑다 숲 닦다 겪다 낚시 맡다 뜻 낮 숯 부엌'.split(' ');
+const MARKS = ['Merry Christmas', 'Happy New Year', 'Love', 'Quiz', 'Jazz', 'VIP', 'Kim', 'box', 'DGFUWXZ', 'fghjkqwv', '2026', '12/25', '38', '47', '정말?', '좋아요!', '안녕,', '끝.', '오전 8:00', '(하하)', '"응"', "'나'", '3~4', '우리-둘', '50%', 'a@b', '#1', '1+1=2', '꽃&별', '참;고', '5*2', '10^2', '[메모]', '{쪽지}', '<봄>', '$5', '가_나', '하나|둘', '`글`', '\\'];
+let words = [], wordsFor = '', nowT = 0, nowF = 0; const jamo = (ch) => { const [c, v, f] = split(ch); return ['C' + c, 'V' + v, ...(f ? ['C' + f] : [])]; };
+/** 쓰는 중인 획까지 넣은 폰트. 아직 글자가 덜 됐으면 다른 글자는 그대로 둔다 */
+function tryHand() {
+  if (!dirty) return [hand, !!glyphs.get(cur)]; const m = new Map(glyphs); if (!strokes.length) { m.delete(cur); return [new Hand(m, thick), false]; }
+  const o = analyse(cur, { strokes: strokes.slice() }), whole = !isHan(cur) || (!!o.parts && o.cost <= BAD); if (!whole) return [hand, false]; m.set(cur, o); return [new Hand(m, thick), true];
+}
+const uses = (h, ch) => ch === cur || (isHan(cur) && isHan(ch) && !h.byCh.has(ch) && !!h.glyph(ch)?.comps?.some(([p]) => p.key.includes(cur)));
+/** 아직 안 쓴 글자를 썼다고 치고 어느 글자가 바뀔지 본다(모양은 쓰지 않는다) */
+function guess() { if (hand.byCh.has(cur)) return hand; const bar = (x, y, dx, dy) => [[[x, y, 50], [x + dx, y + dy, 50]]], parts = [bar(300, 250, 200, 0), bar(650, 200, 0, 300), split(cur)[2] ? bar(350, 700, 250, 0) : []]; return new Hand(new Map(glyphs).set(cur, { strokes: parts.flat(), parts, q: [0.3, 0.3, 0.3], cut: 0, cost: 0.4 }), thick); }
+/** 지금 글자의 획이 들어가는 낱말을 고른다. 한번 고르면 그 자리에서 글자가 바뀌는 모습이 보이게 그대로 둔다 */
+function pickWords(h, whole) {
+  if (!isHan(cur)) { if (wordsFor !== cur) words = MARKS.filter((w) => w.includes(cur)).slice(0, 4); if (!words.length) words = [cur]; wordsFor = cur; return; }
+  const hits = (g, w) => [...w].some((c) => uses(g, c)); if (wordsFor === cur && (!whole || words.some((w) => hits(h, w)))) return; const g = whole ? h : guess();
+  const mine = new Set(jamo(cur)), near = WORDS.map((w) => [w, [...w].reduce((n, c) => n + (c === cur ? 9 : jamo(c).filter((j) => mine.has(j)).length), 0) / Math.sqrt(w.length)]).filter(([, n]) => n).sort((a, b) => b[1] - a[1]).map(([w]) => w), hit = near.filter((w) => hits(g, w)).slice(0, 5);
+  if (hit.length < 2) { const more = [...SETS[0].chars, ...SETS[3].chars].filter((c) => c !== cur && jamo(c).some((j) => mine.has(j)) && uses(g, c)); hit.push(...more.slice(0, 3)); } if (!hit.length) hit.push(cur);
+  words = [...new Set([...hit, ...near])].slice(0, 6); wordsFor = cur; $('nowline').scrollLeft = 0;
+}
+function canvas(c, w, h) { const r = Math.min(3, devicePixelRatio || 1); c.width = Math.round(w * r); c.height = Math.round(h * r); const g = c.getContext('2d'); g.scale(r, r); return g; }
+/** 평소에 글자를 쓰는 자리의 가운데. 칸 한쪽에 치우쳐 써도 왼쪽 칸에서는 가운데에 보이게 한다 */
+const usual = () => (hand.mid ??= hand.han.length > 4 ? [0, 1].map((k) => { const a = hand.han.map(([, o]) => { const b = box(o.strokes); return (b[k] + b[k + 2]) / 2; }).sort((x, y) => x - y); return a[a.length >> 1]; }) : [500, 500]);
+/** 왼쪽 칸: 쓰는 동안에는 획을 바로 따라 그리고, 저장되면 폰트 모양으로 자리를 잡는다 */
+function nowCell() {
+  if (nowF) return; nowF = requestAnimationFrame(() => { nowF = 0; const c = $('nowC'), w = c.clientWidth, h = c.clientHeight; if (!w) return; const g = canvas(c, w, h), z = h * 0.72, ss = live ? [...strokes, live] : strokes;
+    if ((live || dirty) && ss.length) { const K = hand.han.length > 4 ? Math.max(0.7, Math.min(2.2, hand.K)) : 1.15, [mx, my] = usual(); g.translate(w / 2, h / 2); g.scale(z / 1000, z / 1000); g.fillStyle = '#2441e6'; g.fill(new Path2D(toPath(ink(ss.map((s) => s.map((p) => [(p[0] - mx) * K, (my - p[1]) * K, p[2]])), Math.max(20, thick * K)), 1, -1, 0, 0))); }
+    else if (glyphs.has(cur)) { const k = Math.min(1, (w - 8) / pen.width(cur, z)); pen.draw(g, cur, (w - pen.width(cur, z * k)) / 2, h / 2 + z * k * 0.33, z * k, '#2441e6'); } });
+}
+function nowSoon() { nowCell(); clearTimeout(nowT); nowT = setTimeout(nowWords, 30); }
+async function nowWords() {
+  if (pid !== null || $('p-pen').hidden) return; const [h, whole] = tryHand(), p = h === hand ? pen : new Pen(h.g.size ? h : null); pickWords(h, whole); const text = words.join('  '), n = nowT; await fallFont(text); if (n !== nowT || pid !== null) return; p.memo.forEach((o, c) => o.fall && p.memo.delete(c));
+  const c = $('nowW'), H = $('nowline').clientHeight, z = H * 0.6, w = Math.ceil(p.width(text, z)) + 28; if (!H) return; c.style.width = w + 'px'; const g = canvas(c, w, H), blue = new Map(); let x = 14; c.setAttribute('aria-label', words.join(', '));
+  for (const ch of chars(text)) { if (!blue.has(ch)) blue.set(ch, whole && uses(h, ch)); x = p.draw(g, ch, x, H / 2 + z * 0.33, z, blue.get(ch) ? '#2441e6' : '#14161d', null, '#bcc2d4'); }
+}
 // ── 종이 용지와 사진 ──────────────────────────────────
 const blob = (c, type, q) => new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('그림을 만들지 못했어요.'))), type, q)), bytes = async (b) => new Uint8Array(await b.arrayBuffer());
 function download(data, name, type) { const u = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type })), a = el('a', { href: u, download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); }
@@ -100,7 +135,7 @@ $('photos').onchange = async (e) => {
   if (!got) return; const ph = [...glyphs.values()].filter((g) => g.photo).length; if (!thickSet && widths.length && ph > glyphs.size / 2) { thick = Math.max(10, Math.min(60, Math.round(widths.sort((a, b) => a - b)[widths.length >> 1] / 2) * 2)); $('thick').value = thick; }
   rebuild(); save(); paintGrid(); refresh(); show(cur); const u = el('button', { type: 'button', textContent: '방금 읽은 글씨 되돌리기' }); u.onclick = () => { glyphs = before; thick = oldThick; $('thick').value = thick; rebuild(); save(); paintGrid(); refresh(); show(cur); log.replaceChildren(el('p', { textContent: '사진을 올리기 전으로 되돌렸어요.' })); }; log.append(el('div', { className: 'line' }, u));
 };
-function mode(m) { $('p-pen').hidden = m !== 'pen'; $('p-photo').hidden = m !== 'photo'; $('m-pen').setAttribute('aria-pressed', m === 'pen'); $('m-photo').setAttribute('aria-pressed', m === 'photo'); if (m === 'photo') { commit(); sheetKinds(); } } $('m-pen').onclick = () => mode('pen'); $('m-photo').onclick = () => mode('photo');
+function mode(m) { $('p-pen').hidden = m !== 'pen'; $('p-photo').hidden = m !== 'photo'; $('m-pen').setAttribute('aria-pressed', m === 'pen'); $('m-photo').setAttribute('aria-pressed', m === 'photo'); if (m === 'photo') { commit(); sheetKinds(); } else nowSoon(); } $('m-pen').onclick = () => mode('pen'); $('m-photo').onclick = () => mode('photo');
 
 // ── 부족한 글자 ─────────────────────────────────────
 /** 없는 자모를 채우는 데 쓰면 되는 글자를 적은 수로 고른다 */
@@ -110,7 +145,7 @@ function refresh() {
   const m = missing(), can = (19 - m.C.length) * (21 - m.V.length) * (28 - m.F.length), box = $('lack'), kids = [el('h2', { textContent: can === 11172 ? '한글은 모두 쓸 수 있어요' : hand.han.length ? '아직 부족한 글자가 있어요' : '아직 쓴 한글이 없어요' })], bar = el('div', { className: 'meter' }, el('i')); bar.firstChild.style.width = `${(can / 11172) * 100}%`; kids.push(bar, el('p', { textContent: `한글 11,172자 가운데 ${can.toLocaleString('ko')}자를 쓸 수 있어요.` }));
   if (can < 11172 && hand.han.length) { const t = [['초성', m.C], ['중성', m.V], ['받침', m.F]].filter(([, a]) => a.length).map(([n, a]) => `${n} ${a.join(' ')}`).join(', '), s = cover([...m.C.map((j) => 'C' + j), ...m.V.map((j) => 'V' + j), ...m.F.map((j) => 'F' + j)]); if (m.C.length + m.V.length + m.F.length <= 16) kids.push(el('p', { textContent: `없는 것: ${t}` })); if (s.length) { const b = el('button', { type: 'button', textContent: `이 ${s.length}자부터 쓰기` }); b.onclick = () => go(s); kids.push(el('p', { textContent: `${s.length}자만 더 쓰면 한글을 모두 쓸 수 있어요. 필수 한글을 다 쓰면 모양이 더 자연스러워요.` }), ...(s.length <= 24 ? [chips(s)] : []), b); } } else if (!hand.han.length) kids.push(el('p', { textContent: '필수 한글 128자를 쓰면 나머지는 자동으로 만들어요.' }));
   const left = [...SETS[0].chars].filter((c) => !glyphs.has(c)); if (can === 11172 && left.length) kids.push(el('p', { textContent: `필수 한글 ${left.length}자를 더 쓰면 모양이 더 자연스러워져요.` })); const lackSym = []; for (const k of [1, 2]) { const all = [...SETS[k].chars], n = all.filter((c) => !hand.can(c)); if (glyphs.size && n.length) lackSym.push(n.length === all.length ? `${SETS[k].name}는 아직 안 썼어요.` : `${SETS[k].name}는 ${n.length > 12 ? n.length + '자' : n.join(' ')}가 없어요.`); } if (lackSym.length) kids.push(el('p', { textContent: `${lackSym.join(' ')} 없는 글자는 편지에서 기본 손글씨체로 나와요.` }));
-  const bad = [...glyphs.keys()].filter(trouble); if (bad.length) kids.push(el('h2', { textContent: `다시 볼 글자 ${bad.length}자` }), el('p', { textContent: '누르면 까닭이 나와요.' }), chips(bad.slice(0, 60))); box.replaceChildren(...kids); $('make').disabled = $('peekopen').disabled = !glyphs.size; warns(); $('export').disabled = !glyphs.size; sample(); need();
+  const bad = [...glyphs.keys()].filter(trouble); if (bad.length) kids.push(el('h2', { textContent: `다시 볼 글자 ${bad.length}자` }), el('p', { textContent: '누르면 까닭이 나와요.' }), chips(bad.slice(0, 60))); box.replaceChildren(...kids); $('make').disabled = $('peekopen').disabled = !glyphs.size; warns(); $('export').disabled = !glyphs.size; sample(); need(); nowSoon();
 }
 // ── 미리보기와 글자표 ─────────────────────────────────
 const fallFont = (t) => (document.fonts?.load ? document.fonts.load('40px "Nanum Pen Script"', t || '가').catch(() => {}) : Promise.resolve());

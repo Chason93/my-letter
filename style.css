@@ -80,3 +80,5 @@ dialog{border:0;padding:0;margin:auto;color:inherit;background:var(--ground);wid
 @media(max-width:600px){dialog{width:100vw;margin:auto 0 0;max-height:calc(100dvh - 24px);border-radius:28px 28px 0 0}.peektop{padding-left:18px}.peekbody{padding-inline:16px}.peekbody .tabs{margin-inline:-16px;padding-inline:16px}.peekend{padding-inline:16px}}
 .picks{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.picks button{min-height:40px;padding:4px 14px;font-size:15px;background:var(--paper);color:var(--mute)}.picks [aria-pressed=true]{background:var(--tint);color:var(--ink)}
 @media(max-width:600px){#font .line #name{flex:1 1 100%}#font .line button{flex:1}}
+#now{display:flex;gap:8px;margin-top:10px;height:76px}#nowC{flex:none;width:76px;height:76px;background:var(--tint);border-radius:18px}#nowline{flex:1;background:var(--soft);border-radius:18px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:none}#nowline::-webkit-scrollbar{display:none}#nowline:focus-visible{outline:3px solid var(--ink);outline-offset:2px}#nowW{display:block;height:76px}
+#nowhint{font-size:14px;color:var(--mute);margin:6px 4px 0}
