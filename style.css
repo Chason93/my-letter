@@ -69,3 +69,14 @@ footer{color:var(--mute);font-size:14px;padding-bottom:calc(32px + env(safe-area
 @media(max-width:380px){nav a{padding:0 12px}.logo{font-size:27px}}
 @media(min-width:861px){#v-write .left{position:sticky;top:80px}#sample{padding-top:20px}#v-letter .right{padding-top:20px}}
 @media(min-width:861px) and (max-height:820px){#v-write .left{position:static}}
+.tint{background:var(--tint);color:var(--ink)}@media(hover:hover){.tint:hover:not(:disabled){background:#d3dbff}}
+html:has(dialog[open]){overflow:hidden}
+dialog{border:0;padding:0;margin:auto;color:inherit;background:var(--ground);width:min(720px,calc(100vw - 32px));max-width:none;max-height:min(860px,calc(100dvh - 48px));border-radius:28px;overflow:hidden}dialog[open]{display:flex;flex-direction:column}dialog::backdrop{background:#14161d80}
+.peektop{display:flex;align-items:center;justify-content:space-between;padding:16px 16px 8px 24px}.peektop h2{font-size:22px;font-weight:800;margin:0}.peektop .ico{width:48px}
+.peekbody{overflow-y:auto;overscroll-behavior:contain;padding:4px 24px 20px;flex:1}.peekbody .tabs{margin:0 -24px 12px;padding:3px 24px}
+#peekview{background:var(--paper);border-radius:20px;overflow:hidden}#peekC{display:block;width:100%;cursor:pointer}.hint{color:var(--mute);font-size:15px;margin:10px 4px 0}#peekneed:not(:empty){margin-top:14px}#peekneed p{margin:0 0 8px}
+.sliders{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 16px;align-items:center;margin:14px 0 10px;font-size:15px;font-weight:600}.peekbody .field{margin:0}.peekbody textarea{background:var(--paper)}
+.peekend{padding:12px 24px calc(16px + env(safe-area-inset-bottom,0px))}.peekend button{width:100%;min-height:54px;font-size:17px}
+@media(max-width:600px){dialog{width:100vw;margin:auto 0 0;max-height:calc(100dvh - 24px);border-radius:28px 28px 0 0}.peektop{padding-left:18px}.peekbody{padding-inline:16px}.peekbody .tabs{margin-inline:-16px;padding-inline:16px}.peekend{padding-inline:16px}}
+.picks{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.picks button{min-height:40px;padding:4px 14px;font-size:15px;background:var(--paper);color:var(--mute)}.picks [aria-pressed=true]{background:var(--tint);color:var(--ink)}
+@media(max-width:600px){#font .line #name{flex:1 1 100%}#font .line button{flex:1}}

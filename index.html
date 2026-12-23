@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Pen+Script&display=swap">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <header><div class="wrap"><a class="logo" href="#write">내글씨 편지</a><nav aria-label="화면"><a href="#write" id="t-write">내 글씨</a><a href="#letter" id="t-letter">편지 쓰기</a></nav></div></header>
@@ -48,7 +48,7 @@
       <section id="sample" aria-label="미리보기"><canvas id="sampleC"></canvas><label class="vh" for="sampleT">미리 볼 문장</label><input id="sampleT" maxlength="40" value="안녕하세요, 잘 지내고 있나요?"></section>
       <section id="lack" aria-live="polite"></section>
       <section id="grid" aria-label="글자표"></section>
-      <section id="font" class="sheet"><div><h2>폰트 파일로 받기</h2><p>컴퓨터에 설치하면 문서에서도 내 글씨를 쓸 수 있어요.</p></div><div class="line"><label class="vh" for="name">폰트 이름</label><input id="name" maxlength="20" placeholder="폰트 이름"><button id="make" class="go">폰트 받기</button></div><p id="makelog" role="status"></p></section>
+      <section id="font" class="sheet"><div><h2>폰트 파일로 받기</h2><p>컴퓨터에 설치하면 문서에서도 내 글씨를 쓸 수 있어요.</p></div><div class="line"><label class="vh" for="name">폰트 이름</label><input id="name" maxlength="20" placeholder="폰트 이름"><button id="peekopen" class="tint">미리보기</button><button id="make" class="go">폰트 받기</button></div><p id="makelog" role="status"></p></section>
       <details id="keepbox"><summary>글씨 옮기기와 지우기</summary><p>쓴 글씨는 이 브라우저에만 있어요. 다른 기기에서 이어 쓰거나 잃어버리지 않으려면 파일로 저장해 두세요.</p><div class="line"><button id="export">글씨 파일 저장</button><input id="import" class="vh" type="file" accept=".json,application/json"><label class="btn" for="import">글씨 파일 불러오기</label></div><div class="line"><button id="wipe" class="danger">글씨와 편지 모두 지우기</button><button id="wipe2" class="danger go" hidden>정말 지우기</button></div><p id="keeplog" role="status"></p></details>
     </div>
   </div>
@@ -71,8 +71,20 @@
     <div class="right" id="pages" aria-label="편지 미리보기"></div>
   </div>
 </main>
+<dialog id="peek" aria-labelledby="peekh">
+  <div class="peektop"><h2 id="peekh">폰트 미리보기</h2><button id="peekclose" class="ico" aria-label="닫기" title="닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="peekbody">
+    <div class="tabs" id="peekhow" role="group" aria-label="보는 방법"></div>
+    <div id="peekview"><canvas id="peekC" role="img" aria-label="내 폰트로 쓴 글"></canvas></div>
+    <p class="hint" id="peekhint"></p>
+    <div id="peekneed" aria-live="polite"></div>
+    <div class="sliders"><label for="peeksize">글자 크기</label><input id="peeksize" type="range" min="18" max="96" step="2" value="40"><label for="peekthick">펜 굵기</label><input id="peekthick" type="range" min="10" max="60" step="2"></div>
+    <div class="field"><label for="peekT">보여 줄 글</label><div class="picks" id="peektabs" role="group" aria-label="보기 글"></div><textarea id="peekT" rows="3" maxlength="400"></textarea></div>
+  </div>
+  <div class="peekend"><button id="peekmake" class="go">이대로 폰트 받기</button></div>
+</dialog>
 <footer class="wrap"><p>글씨와 편지는 서버로 보내지 않고 이 브라우저 안에서만 다뤄요. 본인의 글씨만 올려 주세요.</p></footer>
 <noscript>이 페이지는 자바스크립트가 켜져 있어야 써요.</noscript>
-<script type="module" src="app.js?v=2"></script>
+<script type="module" src="app.js?v=3"></script>
 </body>
 </html>

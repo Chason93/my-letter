@@ -2,7 +2,7 @@ import { SETS, ALL, RARE } from './chars.js?v=2';
 import { CHO, JUNG, JONG, isHan, split, box, segment, Hand } from './core.js';
 import { drawSheet, readPhoto, SHEET, perPage } from './sheet.js';
 import { imagesToPdf } from './pdf.js';
-import { PAGE, PAPERS, Pen, chars, layout, paper, drawPage } from './letter.js';
+import { PAGE, PAPERS, Pen, chars, wrap, layout, paper, drawPage } from './letter.js';
 import { readText } from './readfile.js';
 
 const $ = (id) => document.getElementById(id), KEY = 'my-letter-v1', DRAFT = 'my-letter-draft-v1', BAD = 1.0, NS = 'http://www.w3.org/2000/svg';
@@ -36,7 +36,7 @@ function trouble(ch) {
 }
 
 // ── 화면에 쓰기 ─────────────────────────────────────
-const MINE = SETS.length, rare = [...SETS[RARE].chars]; let list = SETS.flatMap((s, k) => (k === RARE ? [] : [...s.chars])), todo = null, cur = list[0], strokes = [], live = null, pid = null, penSeen = false, fixing = false, timer = 0;
+const MINE = SETS.length, rare = [...SETS[RARE].chars]; let list = SETS.flatMap((s, k) => (k === RARE ? [] : [...s.chars])), todo = null, back = false, cur = list[0], strokes = [], live = null, pid = null, penSeen = false, fixing = false, timer = 0;
 const queue = () => todo || (rare.includes(cur) ? rare : list), setOf = (ch) => ALL.find((a) => a.ch === ch)?.k ?? MINE, setName = (k) => SETS[k]?.name || '더 쓴 글자', custom = () => [...glyphs.keys()].filter((c) => setOf(c) === MINE);
 const d = (s) => (s.length === 1 ? `M${s[0][0]} ${s[0][1]}h.1` : 'M' + s.map((p) => `${p[0]} ${p[1]}`).join('L'));
 function drawInk() {
@@ -56,14 +56,14 @@ function commit() {
 function changed() { dirty = true; drawInk(); $('undo').disabled = $('clear').disabled = !strokes.length; note(''); clearTimeout(timer); timer = setTimeout(() => { const c = cur; commit(); if (c === cur) status(); }, 1100); }
 function show(ch, prefix) {
   const old = cur; cur = ch; fixing = false; live = null; strokes = (glyphs.get(ch)?.strokes || []).slice(); $('want').textContent = ch; const q = queue(), k = setOf(ch), mine = todo || (k === MINE ? custom() : [...SETS[k].chars]), i = mine.indexOf(ch) + 1;
-  $('where').textContent = `${todo ? '부족한 글자' : setName(k)}${i ? ` ${i} / ${mine.length}` : ''}`; setFix(false); drawInk(); status(prefix); $('prev').disabled = q.indexOf(ch) <= 0; follow(ch); for (const c of [old, ch]) $('grid').querySelector(`[data-c="${c.codePointAt(0)}"]`)?.classList.toggle('now', c === ch);
+  $('where').textContent = `${todo ? (back ? '고쳐 쓰는 글자' : '부족한 글자') : setName(k)}${i ? ` ${i} / ${mine.length}` : ''}`; setFix(false); drawInk(); status(prefix); $('prev').disabled = q.indexOf(ch) <= 0; follow(ch); for (const c of [old, ch]) $('grid').querySelector(`[data-c="${c.codePointAt(0)}"]`)?.classList.toggle('now', c === ch);
 }
 function setFix(on) { fixing = on; $('fix').setAttribute('aria-pressed', on); $('fix').textContent = on ? '쓴 모습 보기' : '나눈 모습 보기'; $('legend').hidden = !on; }
 function next() {
-  commit(); const q = queue(), i = q.indexOf(cur), t = trouble(cur), before = t ? `방금 쓴 '${cur}': ${t}` : ''; let n = q.slice(i + 1).find((c) => !glyphs.has(c)) ?? q.find((c) => !glyphs.has(c));
-  if (!n && todo) { todo = null; show(cur); note('부족한 글자를 다 썼어요. 편지 쓰기에서 확인해 보세요.'); return refresh(); } n ??= (q === rare && list.find((c) => !glyphs.has(c))) || q[(i + 1) % q.length]; show(n); if (before) note(before, true);
+  commit(); const q = queue(), i = q.indexOf(cur), t = trouble(cur), before = t ? `방금 쓴 '${cur}': ${t}` : ''; let n = q.slice(i + 1).find((c) => !glyphs.has(c)) ?? q.find((c) => !glyphs.has(c)); if (n === cur) n = undefined;
+  if (!n && todo) { const all = todo.every((c) => glyphs.has(c)), b = back; todo = null; back = false; show(cur); if (all && !t) note(b ? '고쳐 썼어요.' : '부족한 글자를 다 썼어요. 편지 쓰기에서 확인해 보세요.'); refresh(); if (b && !t) peek(); return; } n ??= (q === rare && list.find((c) => !glyphs.has(c))) || q[(i + 1) % q.length]; show(n); if (before) note(before, true);
 }
-function go(chs) { commit(); const s = [...new Set(chs)]; todo = s.length > 1 || !list.includes(s[0]) ? s : null; mode('pen'); if (location.hash !== '#write') location.hash = '#write'; show(s.find((c) => !glyphs.has(c)) || s[0]); requestAnimationFrame(() => $('p-pen').scrollIntoView({ block: 'start' })); }
+function go(chs, fromPeek) { commit(); const s = [...new Set(chs)]; back = !!fromPeek; todo = back || s.length > 1 || !list.includes(s[0]) ? s : null; mode('pen'); if (location.hash !== '#write') location.hash = '#write'; show(s.find((c) => !glyphs.has(c)) || s[0]); requestAnimationFrame(() => $('p-pen').scrollIntoView({ block: 'start' })); }
 const pt = (e) => { const p = new DOMPoint(e.clientX, e.clientY).matrixTransform($('box').getScreenCTM().inverse()), c = (v) => Math.max(0, Math.min(1000, Math.round(v))); return [c(p.x), c(p.y), e.pointerType === 'pen' && e.pressure ? Math.max(12, Math.round(e.pressure * 100)) : 50]; };
 const B = $('box');
 B.addEventListener('pointerdown', (e) => { if (e.pointerType === 'pen') penSeen = true; if (fixing || pid !== null || (penSeen && e.pointerType === 'touch') || e.button > 0) return; e.preventDefault(); clearTimeout(timer); pid = e.pointerId; try { B.setPointerCapture(pid); } catch {} live = [pt(e)]; drawInk(); });
@@ -110,7 +110,7 @@ function refresh() {
   const m = missing(), can = (19 - m.C.length) * (21 - m.V.length) * (28 - m.F.length), box = $('lack'), kids = [el('h2', { textContent: can === 11172 ? '한글은 모두 쓸 수 있어요' : hand.han.length ? '아직 부족한 글자가 있어요' : '아직 쓴 한글이 없어요' })], bar = el('div', { className: 'meter' }, el('i')); bar.firstChild.style.width = `${(can / 11172) * 100}%`; kids.push(bar, el('p', { textContent: `한글 11,172자 가운데 ${can.toLocaleString('ko')}자를 쓸 수 있어요.` }));
   if (can < 11172 && hand.han.length) { const t = [['초성', m.C], ['중성', m.V], ['받침', m.F]].filter(([, a]) => a.length).map(([n, a]) => `${n} ${a.join(' ')}`).join(', '), s = cover([...m.C.map((j) => 'C' + j), ...m.V.map((j) => 'V' + j), ...m.F.map((j) => 'F' + j)]); if (m.C.length + m.V.length + m.F.length <= 16) kids.push(el('p', { textContent: `없는 것: ${t}` })); if (s.length) { const b = el('button', { type: 'button', textContent: `이 ${s.length}자부터 쓰기` }); b.onclick = () => go(s); kids.push(el('p', { textContent: `${s.length}자만 더 쓰면 한글을 모두 쓸 수 있어요. 필수 한글을 다 쓰면 모양이 더 자연스러워요.` }), ...(s.length <= 24 ? [chips(s)] : []), b); } } else if (!hand.han.length) kids.push(el('p', { textContent: '필수 한글 128자를 쓰면 나머지는 자동으로 만들어요.' }));
   const left = [...SETS[0].chars].filter((c) => !glyphs.has(c)); if (can === 11172 && left.length) kids.push(el('p', { textContent: `필수 한글 ${left.length}자를 더 쓰면 모양이 더 자연스러워져요.` })); const lackSym = []; for (const k of [1, 2]) { const all = [...SETS[k].chars], n = all.filter((c) => !hand.can(c)); if (glyphs.size && n.length) lackSym.push(n.length === all.length ? `${SETS[k].name}는 아직 안 썼어요.` : `${SETS[k].name}는 ${n.length > 12 ? n.length + '자' : n.join(' ')}가 없어요.`); } if (lackSym.length) kids.push(el('p', { textContent: `${lackSym.join(' ')} 없는 글자는 편지에서 기본 손글씨체로 나와요.` }));
-  const bad = [...glyphs.keys()].filter(trouble); if (bad.length) kids.push(el('h2', { textContent: `다시 볼 글자 ${bad.length}자` }), el('p', { textContent: '누르면 까닭이 나와요.' }), chips(bad.slice(0, 60))); box.replaceChildren(...kids); $('make').disabled = !glyphs.size; warns(); $('export').disabled = !glyphs.size; sample(); need();
+  const bad = [...glyphs.keys()].filter(trouble); if (bad.length) kids.push(el('h2', { textContent: `다시 볼 글자 ${bad.length}자` }), el('p', { textContent: '누르면 까닭이 나와요.' }), chips(bad.slice(0, 60))); box.replaceChildren(...kids); $('make').disabled = $('peekopen').disabled = !glyphs.size; warns(); $('export').disabled = !glyphs.size; sample(); need();
 }
 // ── 미리보기와 글자표 ─────────────────────────────────
 const fallFont = (t) => (document.fonts?.load ? document.fonts.load('40px "Nanum Pen Script"', t || '가').catch(() => {}) : Promise.resolve());
@@ -122,7 +122,7 @@ function paintCell(ch) {
   const o = glyphs.get(ch); b.replaceChildren(); b.classList.toggle('done', !!o); b.setAttribute('aria-label', `${ch}${o ? ' 쓴 글자' : ' 아직 안 쓴 글자'}`); if (!o) { b.textContent = ch; return; }
   const bx = box(o.strokes), m = Math.max(bx[2] - bx[0], bx[3] - bx[1], 330) * 1.45, s = svg('svg', { viewBox: `${(bx[0] + bx[2] - m) / 2} ${(bx[1] + bx[3] - m) / 2} ${m} ${m}`, 'aria-hidden': 'true' }); for (const q of o.strokes) s.append(svg('path', { d: d(q), class: 'ln', 'stroke-width': thick })); b.append(s);
 }
-function pick(ch) { commit(); todo = null; if (!list.includes(ch) && !rare.includes(ch)) list.push(ch); mode('pen'); show(ch); if (matchMedia('(max-width:860px)').matches) $('p-pen').scrollIntoView({ block: 'start' }); }
+function pick(ch) { commit(); todo = null; back = false; if (!list.includes(ch) && !rare.includes(ch)) list.push(ch); mode('pen'); show(ch); if (matchMedia('(max-width:860px)').matches) $('p-pen').scrollIntoView({ block: 'start' }); }
 function paintGrid() {
   if (tab === MINE && !custom().length) tab = 0; const tabs = el('div', { className: 'tabs' }), cells = el('div', { className: 'cells' }), left = $('grid').querySelector('.tabs')?.scrollLeft || 0;
   for (const k of [...SETS.keys(), ...(custom().length ? [MINE] : [])]) { const b = el('button', { type: 'button', textContent: tabName(k) }); b.dataset.k = k; b.setAttribute('aria-pressed', k === tab); b.onclick = () => { tab = k; paintGrid(); warns(); }; tabs.append(b); }
@@ -131,6 +131,38 @@ function paintGrid() {
 function warns() { for (const c of $('grid').querySelectorAll('[data-c]')) c.classList.toggle('warn', !!trouble(String.fromCodePoint(+c.dataset.c))); }
 /** 쓰는 글자가 다른 묶음에 있으면 그 탭을 연다 */
 function follow(ch) { const k = setOf(ch); if (k === tab || (k === MINE && !glyphs.has(ch))) return; tab = k; paintGrid(); warns(); }
+// ── 폰트 미리보기 ───────────────────────────────────
+const VIEWS = [['편지글', '올 한 해도 정말 고마웠어요.\n바람이 찬데 따뜻하게 입고, 밥도 꼭 챙겨 먹어요.\n새해에도 자주 웃고 자주 만나요!'], ['여러 모양', '닭 값 흙 앉아 읽다 괜찮아 끓여\n뛰어 쌓인 눈꽃 빨래 짧은 쪽지\n왜 뭐 의자 궤도 얘기 예쁜 외투'], ['숫자·영어', '0123456789\nABCDEFGHIJKLMNOPQRSTUVWXYZ\nabcdefghijklmnopqrstuvwxyz\n2026년 12월 25일 Merry Christmas'], ['부호', '정말? 응! 그래, 알았어.\n"좋아요" (진짜로) ~ 오전 8:00\n12/25 - \'우리\' 약속']];
+let view = 0, spots = [], peekN = 0, thickP = 0;
+const MODES = ['글로 보기', '크기별', '굵게·기울임', '색과 바탕'], INKS = [['검은 글씨', '#14161d', '#ffffff'], ['파란 글씨', '#2441e6', '#ffffff'], ['빨간 글씨', '#d5281b', '#ffffff'], ['어두운 바탕', '#ffffff', '#14161d'], ['색 바탕', '#14161d', '#ffe27a']]; let how = 0;
+/** 한 줄을 그린다. 굵게·기울임은 문서 프로그램처럼 획을 덧그리고 기울여 흉내 낸다. */
+function drawRun(g, s, x, y, z, { ink = '#14161d', bold, italic, line } = {}) {
+  const pale = ink === '#ffffff' ? '#7b8194' : '#bcc2d4', x0 = x; for (const ch of chars(s)) { const o = pen.get(ch), k = z / 1000; g.save(); g.translate(x, y); if (italic) g.transform(1, 0, -0.21, 1, 0, 0); if (o.path) { g.scale(k, k); g.fillStyle = g.strokeStyle = ink; g.fill(o.path); if (bold) { g.lineWidth = 34; g.lineJoin = 'round'; g.stroke(o.path); } } else pen.draw(g, ch, 0, 0, z, ink, null, pale); g.restore(); x += o.adv * k; }
+  if (line) { g.fillStyle = ink; g.fillRect(x0, y + z * 0.1, x - x0, Math.max(1, z * 0.05)); }
+}
+/** 폰트에 들어가는 획과 간격을 그대로 써서 그린다. 만든 폰트와 같은 모양이다. */
+async function drawPeek() {
+  const n = ++peekN, text = $('peekT').value || ' ', size = +$('peeksize').value; await fallFont(text); if (n !== peekN || !$('peek').open) return; pen.memo.forEach((o, c) => o.fall && pen.memo.delete(c));
+  const one = text.split('\n').find((s) => s.trim()) || ' ', rows = how === 0 ? [{ text, z: size }] : how === 1 ? [10, 12, 14, 18, 24, 36, 48].map((v) => ({ label: `${v}pt`, text: one, z: (v * 4) / 3 })) : how === 2 ? [['보통', {}], ['굵게', { bold: 1 }], ['기울임', { italic: 1 }], ['굵은 기울임', { bold: 1, italic: 1 }], ['밑줄', { line: 1 }]].map(([label, st]) => ({ label, text: one, z: size, st })) : INKS.map(([label, ink, bg]) => ({ label, text: one, z: size, st: { ink }, bg }));
+  const c = $('peekC'), r = Math.min(3, devicePixelRatio || 1), w = c.parentNode.clientWidth, pad = 20, base = (1000 * pen.width(' ')) / pen.width(' ', 1000); let h = how ? 0 : 8;
+  for (const o of rows) { o.lines = wrap(pen, o.text, ((w - pad * 2) * base) / o.z); o.y = h; o.top = h + (o.label ? 34 : 12); h = o.top + o.lines.length * o.z * 1.45 + (o.bg ? 14 : 6); o.h = h - o.y; } h = Math.ceil(h + (how === 3 ? 0 : 12));
+  c.style.height = h + 'px'; c.width = w * r; c.height = h * r; const g = c.getContext('2d'); g.scale(r, r); spots = [];
+  for (const o of rows) { if (o.bg) { g.fillStyle = o.bg; g.fillRect(0, o.y, w, o.h + 1); } if (o.label) { g.font = '500 13px "Pretendard Variable","Apple SD Gothic Neo","Malgun Gothic",sans-serif'; g.textBaseline = 'alphabetic'; g.fillStyle = o.bg === '#14161d' ? '#c3c8d6' : '#5a6174'; g.fillText(o.label, pad, o.y + 25); }
+    o.lines.forEach((s, i) => { const y = o.top + i * o.z * 1.45; let x = pad; drawRun(g, s, pad, y + o.z * 1.02, o.z, o.st); for (const ch of chars(s)) { const a = pen.width(ch, o.z); if (/\S/.test(ch)) spots.push([ch, x, y, a, o.z * 1.45]); x += a; } }); }
+  const miss = [...new Set(chars(how ? one : text))].filter((ch) => /\S/.test(ch) && pen.get(ch).fall), write = miss.filter((ch) => !emoji(ch)), kids = []; if (miss.length) { kids.push(el('p', { textContent: `연하게 보이는 ${miss.length}자는 폰트에 아직 없어요.` })); if (write.length) { const b = el('button', { type: 'button', className: 'tint', textContent: `${write.length}자 쓰러 가기` }); b.onclick = () => fixFrom(write); kids.push(b); } } $('peekneed').replaceChildren(...kids);
+  $('peeksize').disabled = how === 1; $('peekhint').textContent = how === 2 ? '굵게와 기울임은 문서 프로그램이 폰트를 바꿔 보여 주는 모습이라, 프로그램마다 조금 달라요.' : how === 1 ? '화면 배율이 100%일 때의 크기예요.' : '어색한 글자를 누르면 바로 고쳐 쓸 수 있어요.';
+}
+function setHow(k) { how = k; for (const [i, b] of [...$('peekhow').children].entries()) b.setAttribute('aria-pressed', i === k); drawPeek(); $('peekview').scrollTop = 0; }
+MODES.forEach((name, k) => { const b = el('button', { type: 'button', textContent: name }); b.setAttribute('aria-pressed', k === 0); b.onclick = () => setHow(k); $('peekhow').append(b); });
+function setView(k) { view = k; $('peekT').value = VIEWS[k][1]; for (const [i, b] of [...$('peektabs').children].entries()) b.setAttribute('aria-pressed', i === k); drawPeek(); }
+function peek() { commit(); if (!glyphs.size || $('peek').open) return; $('peekthick').value = thick; $('peek').showModal(); if (!$('peekT').value) setView(0); else drawPeek(); }
+function fixFrom(chs) { $('peek').close(); go(chs, true); const c = chs[0]; if (chs.length === 1 && isHan(c) && !glyphs.has(c)) note(`'${c}'${jongsung(c) ? '은' : '는'} 다른 글자의 획으로 만든 글자예요. 직접 쓰면 그 모양으로 바뀌어요.`); }
+VIEWS.forEach(([name], k) => { const b = el('button', { type: 'button', textContent: name }); b.onclick = () => setView(k); $('peektabs').append(b); });
+$('peekopen').onclick = peek; $('peekclose').onclick = () => $('peek').close(); $('peek').addEventListener('click', (e) => { if (e.target === $('peek')) $('peek').close(); }); $('peeksize').oninput = drawPeek; $('peekT').oninput = () => { for (const b of $('peektabs').children) b.setAttribute('aria-pressed', false); drawPeek(); };
+$('peekC').onclick = (e) => { const b = $('peekC').getBoundingClientRect(), px = e.clientX - b.left, py = e.clientY - b.top; const s = spots.find(([, x, y, w, h]) => px >= x && px < x + w && py >= y && py < y + h); // offsetY는 사파리 창 안에서 틀린다
+  if (s && !emoji(s[0])) fixFrom([ALIAS[s[0]] || s[0]]); };
+$('peekthick').oninput = (e) => { thick = +e.target.value; thickSet = true; $('thick').value = thick; clearTimeout(thickP); thickP = setTimeout(() => { rebuild(); save(); drawInk(); paintGrid(); refresh(); drawPeek(); }, 120); };
+$('peekmake').onclick = () => { $('peek').close(); $('make').click(); $('font').scrollIntoView({ block: 'center' }); };
 // ── 폰트 파일 ──────────────────────────────────────
 let lastFont = null; const clean = (s) => s.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '').trim();
 $('make').onclick = () => {
@@ -145,6 +177,7 @@ $('import').onchange = async (e) => { const f = e.target.files[0]; e.target.valu
 $('wipe').onclick = () => { $('wipe2').hidden = !$('wipe2').hidden; $('wipe').textContent = $('wipe2').hidden ? '글씨와 편지 모두 지우기' : '그만두기'; }; $('wipe2').onclick = () => { clearTimeout(timer); dirty = false; try { localStorage.removeItem(KEY); localStorage.removeItem(DRAFT); } catch {} glyphs = new Map(); thick = 22; thickSet = false; $('thick').value = 22; todo = null; for (const i of FIELDS) $(i).value = ''; rebuild(); paintGrid(); refresh(); show(list[0]); preview(); $('wipe2').hidden = true; $('wipe').textContent = '글씨와 편지 모두 지우기'; $('photolog').replaceChildren(); say('이 브라우저에 있던 글씨와 편지를 모두 지웠어요.'); };
 
 // ── 편지 ─────────────────────────────────────────
+const ALIAS = { '’': "'", '‘': "'", '“': '"', '”': '"', '～': '~', 'ㆍ': '·' };
 const FIELDS = ['to', 'body', 'by', 'date'], val = () => ({ to: $('to').value, text: $('body').value, by: $('by').value, date: $('date').value }), kindOf = () => document.querySelector('[name=paper]:checked')?.value || 'plain', emoji = (c) => /\p{Extended_Pictographic}/u.test(c) || c.length > 1;
 const lackOf = () => { const v = val(); return [...new Set(chars(v.to + v.text + v.by + v.date))].filter((c) => /\S/.test(c) && pen.get(c).fall); };
 function need() {
@@ -167,5 +200,5 @@ $('pdf').onclick = () => run((f) => download(f, f.name, f.type)); $('share').onc
 function route() { const l = location.hash === '#letter'; if (l) commit(); $('v-letter').hidden = !l; $('v-write').hidden = l; $('t-letter').toggleAttribute('aria-current', l); $('t-write').toggleAttribute('aria-current', !l); for (const [a, on] of [['t-letter', l], ['t-write', !l]]) if (on) $(a).setAttribute('aria-current', 'page'); l ? preview() : sample(); }
 try { const s = localStorage.getItem(KEY); if (s) { const j = JSON.parse(s), m = unpack(j); if (m) glyphs = m; if (j.thick >= 10 && j.thick <= 60) thick = j.thick; thickSet = !!j.thickSet; } } catch {}
 try { const j = JSON.parse(localStorage.getItem(DRAFT) || 'null'); if (j) { for (const [k, i] of [['to', 'to'], ['text', 'body'], ['by', 'by'], ['date', 'date']]) if (typeof j[k] === 'string') $(i).value = j[k]; const r = document.querySelector(`[name=paper][value="${PAPERS.some(([p]) => p === j.paper) ? j.paper : 'plain'}"]`); if (r) r.checked = true; } } catch {}
-$('intro').hidden = glyphs.size > 0; $('thick').value = thick; list.push(...custom()); rebuild(); paintGrid(); show(list.find((c) => !glyphs.has(c)) || list[0]); refresh(); route(); addEventListener('hashchange', () => { route(); scrollTo(0, 0); }); addEventListener('pagehide', commit); document.addEventListener('visibilitychange', () => document.hidden && commit()); let rw = innerWidth; addEventListener('resize', () => { if (innerWidth !== rw) { rw = innerWidth; location.hash === '#letter' ? later() : sample(); } });
+$('intro').hidden = glyphs.size > 0; $('thick').value = thick; list.push(...custom()); rebuild(); paintGrid(); show(list.find((c) => !glyphs.has(c)) || list[0]); refresh(); route(); addEventListener('hashchange', () => { route(); scrollTo(0, 0); }); addEventListener('pagehide', commit); document.addEventListener('visibilitychange', () => document.hidden && commit()); let rw = innerWidth; addEventListener('resize', () => { if (innerWidth !== rw) { rw = innerWidth; location.hash === '#letter' ? later() : sample(); if ($('peek').open) drawPeek(); } });
 requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.add('live'))); // 처음 그려진 뒤부터만 부드럽게 바뀐다
