@@ -82,3 +82,4 @@ dialog{border:0;padding:0;margin:auto;color:inherit;background:var(--ground);wid
 @media(max-width:600px){#font .line #name{flex:1 1 100%}#font .line button{flex:1}}
 #now{display:flex;gap:8px;margin-top:10px;height:76px}#nowC{flex:none;width:76px;height:76px;background:var(--tint);border-radius:18px}#nowline{flex:1;background:var(--soft);border-radius:18px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:none}#nowline::-webkit-scrollbar{display:none}#nowline:focus-visible{outline:3px solid var(--ink);outline-offset:2px}#nowW{display:block;height:76px}
 #nowhint{font-size:14px;color:var(--mute);margin:6px 4px 0}
+#carry{background:var(--soft);border-radius:14px;padding:14px 16px;margin:0 0 16px}#carry p{margin:0 0 10px}.linkbox{width:100%;box-sizing:border-box;font-size:16px;margin:8px 0;word-break:break-all}

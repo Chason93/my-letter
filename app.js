@@ -4,6 +4,7 @@ import { drawSheet, readPhoto, SHEET, perPage } from './sheet.js';
 import { imagesToPdf } from './pdf.js';
 import { PAGE, PAPERS, Pen, chars, wrap, layout, paper, drawPage } from './letter.js';
 import { readText } from './readfile.js';
+import { linkOf, isLink, readLink } from './link.js';
 
 const $ = (id) => document.getElementById(id), KEY = 'my-letter-v1', DRAFT = 'my-letter-draft-v1', BAD = 1.0, NS = 'http://www.w3.org/2000/svg';
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -208,7 +209,27 @@ $('make').onclick = () => {
 // ── 글씨 파일 ──────────────────────────────────────
 const say = (t, bad) => { $('keeplog').textContent = t; $('keeplog').className = bad ? 'bad' : ''; };
 $('export').onclick = () => { commit(); download(JSON.stringify(dump()), '내글씨.json', 'application/json'); say(`글자 ${glyphs.size}자를 파일로 저장했어요.`); };
-$('import').onchange = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; commit(); try { if (f.size > 20e6) throw 0; const j = JSON.parse(await f.text()); if (j.app !== 'my-letter') throw 0; const m = unpack(j); if (!m?.size) throw 0; const same = [...m.keys()].filter((c) => glyphs.has(c)).length; for (const [c, o] of m) glyphs.set(c, o); if (j.thick >= 10 && j.thick <= 60) { thick = +j.thick; thickSet = !!j.thickSet; $('thick').value = thick; } rebuild(); save(); paintGrid(); refresh(); show(cur); say(`글자 ${m.size}자를 불러왔어요.${same ? ` 이미 있던 ${same}자는 파일의 글씨로 바꿨어요.` : ''}`); } catch { say('이 사이트에서 저장한 글씨 파일이 아니에요.', true); } };
+/** 불러온 글씨를 넣는다. 겹치는 글자는 불러온 것으로 바뀌고 나머지는 남는다 → 겹친 글자 수 */
+function take(j, m) { const same = [...m.keys()].filter((c) => glyphs.has(c)).length; for (const [c, o] of m) glyphs.set(c, o); if (j.thick >= 10 && j.thick <= 60) { thick = +j.thick; thickSet = !!j.thickSet; $('thick').value = thick; } rebuild(); save(); paintGrid(); refresh(); show(cur); return same; }
+$('import').onchange = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; commit(); try { if (f.size > 20e6) throw 0; const j = JSON.parse(await f.text()); if (j.app !== 'my-letter') throw 0; const m = unpack(j); if (!m?.size) throw 0; const same = take(j, m); say(`글자 ${m.size}자를 불러왔어요.${same ? ` 이미 있던 ${same}자는 파일의 글씨로 바꿨어요.` : ''}`); } catch { say('이 사이트에서 저장한 글씨 파일이 아니에요.', true); } };
+
+// ── 이어 쓰기 주소 ───────────────────────────────────
+$('link').onclick = async () => {
+  commit(); const box = $('linkbox'); box.hidden = true; if (!glyphs.size) return say('아직 쓴 글씨가 없어요.', true); const n = glyphs.size, url = linkOf(dump(), location.origin + location.pathname);
+  // 사파리는 누른 바로 그때만 복사할 수 있어, 다 만들어지기 전에 먼저 복사를 맡긴다
+  try { await navigator.clipboard.write([new ClipboardItem({ 'text/plain': url.then((u) => new Blob([u], { type: 'text/plain' })) })]); } catch { try { await navigator.clipboard.writeText(await url); } catch { box.value = await url; box.hidden = false; box.focus(); box.select(); box.setSelectionRange(0, box.value.length); return say('자동으로 복사하지 못했어요. 위 칸의 주소를 모두 골라 복사해 주세요.', true); } }
+  say(`글자 ${n}자가 담긴 주소를 복사했어요. 이어 쓸 브라우저의 주소창에 붙여 넣으세요. 메신저로 보내면 긴 주소가 잘릴 수 있어요.`);
+};
+let carried = null; const carryDone = () => { carried = null; $('carry').hidden = true; };
+function carrySay(t, ask) { $('carry').hidden = false; $('carry').firstElementChild.textContent = t; $('carryyes').hidden = !ask; $('carryno').textContent = ask ? '그대로 두기' : '닫기'; }
+function carryIn() { const { j, m } = carried; take(j, m); carried = null; $('intro').hidden = true; carrySay(`글자 ${m.size}자를 가져왔어요. 이어서 쓰면 돼요.${canSave ? '' : ' 이 브라우저에는 저장되지 않으니 창을 닫기 전에 파일로 저장해 주세요.'}`); show(list.find((c) => !glyphs.has(c)) || list[0]); }
+/** 이어 쓰기 주소로 열렸으면 글씨를 가져온다. 이미 쓴 글씨가 있으면 먼저 묻는다. 주소창과 방문 기록에는 글씨를 남기지 않는다 */
+async function carry() {
+  if (!isLink(location.hash)) return; const h = location.hash; history.replaceState(null, '', location.pathname + location.search); commit();
+  try { const j = await readLink(h), m = unpack(j); if (!m?.size) throw 0; const both = [...m.keys()].filter((c) => glyphs.has(c)).length; carried = { j, m }; if (!glyphs.size) carryIn(); else carrySay(`이 브라우저에 이미 쓴 글씨 ${glyphs.size}자가 있어요. 주소에 담긴 ${m.size}자를 가져올까요?${both ? ` 겹치는 ${both}자는 주소의 글씨로 바뀌어요.` : ''}`, true); }
+  catch (e) { carried = null; carrySay(e?.name === 'old' ? '이 브라우저는 이어 쓰기 주소를 읽지 못해요. 브라우저를 업데이트하거나 글씨 파일로 옮겨 주세요.' : '주소에서 글씨를 읽지 못했어요. 주소가 중간에 잘렸을 수 있으니 다시 복사해 붙여 넣어 주세요.'); }
+}
+$('carryyes').onclick = () => carried && carryIn(); $('carryno').onclick = carryDone;
 $('wipe').onclick = () => { $('wipe2').hidden = !$('wipe2').hidden; $('wipe').textContent = $('wipe2').hidden ? '글씨와 편지 모두 지우기' : '그만두기'; }; $('wipe2').onclick = () => { clearTimeout(timer); dirty = false; try { localStorage.removeItem(KEY); localStorage.removeItem(DRAFT); } catch {} glyphs = new Map(); thick = 22; thickSet = false; $('thick').value = 22; todo = null; for (const i of FIELDS) $(i).value = ''; rebuild(); paintGrid(); refresh(); show(list[0]); preview(); $('wipe2').hidden = true; $('wipe').textContent = '글씨와 편지 모두 지우기'; $('photolog').replaceChildren(); say('이 브라우저에 있던 글씨와 편지를 모두 지웠어요.'); };
 
 // ── 편지 ─────────────────────────────────────────
@@ -235,5 +256,5 @@ $('pdf').onclick = () => run((f) => download(f, f.name, f.type)); $('share').onc
 function route() { const l = location.hash === '#letter'; if (l) commit(); $('v-letter').hidden = !l; $('v-write').hidden = l; $('t-letter').toggleAttribute('aria-current', l); $('t-write').toggleAttribute('aria-current', !l); for (const [a, on] of [['t-letter', l], ['t-write', !l]]) if (on) $(a).setAttribute('aria-current', 'page'); l ? preview() : sample(); }
 try { const s = localStorage.getItem(KEY); if (s) { const j = JSON.parse(s), m = unpack(j); if (m) glyphs = m; if (j.thick >= 10 && j.thick <= 60) thick = j.thick; thickSet = !!j.thickSet; } } catch {}
 try { const j = JSON.parse(localStorage.getItem(DRAFT) || 'null'); if (j) { for (const [k, i] of [['to', 'to'], ['text', 'body'], ['by', 'by'], ['date', 'date']]) if (typeof j[k] === 'string') $(i).value = j[k]; const r = document.querySelector(`[name=paper][value="${PAPERS.some(([p]) => p === j.paper) ? j.paper : 'plain'}"]`); if (r) r.checked = true; } } catch {}
-$('intro').hidden = glyphs.size > 0; $('thick').value = thick; list.push(...custom()); rebuild(); paintGrid(); show(list.find((c) => !glyphs.has(c)) || list[0]); refresh(); route(); addEventListener('hashchange', () => { route(); scrollTo(0, 0); }); addEventListener('pagehide', commit); document.addEventListener('visibilitychange', () => document.hidden && commit()); let rw = innerWidth; addEventListener('resize', () => { if (innerWidth !== rw) { rw = innerWidth; location.hash === '#letter' ? later() : sample(); if ($('peek').open) drawPeek(); } });
+$('intro').hidden = glyphs.size > 0; $('thick').value = thick; list.push(...custom()); rebuild(); paintGrid(); show(list.find((c) => !glyphs.has(c)) || list[0]); refresh(); route(); carry(); addEventListener('hashchange', () => { route(); scrollTo(0, 0); carry(); }); addEventListener('pagehide', commit); document.addEventListener('visibilitychange', () => document.hidden && commit()); let rw = innerWidth; addEventListener('resize', () => { if (innerWidth !== rw) { rw = innerWidth; location.hash === '#letter' ? later() : sample(); if ($('peek').open) drawPeek(); } });
 requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.add('live'))); // 처음 그려진 뒤부터만 부드럽게 바뀐다
